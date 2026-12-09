@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="description" content="A logistics dispatch game about routing orders through a local delivery network.">
+	<title>Dispatch Desk | Evan Stucki</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			font-family: "Segoe UI", system-ui, sans-serif;
+			color: #f0ede4;
+			background: #434a34;
+			font-synthesis: none;
+			text-rendering: optimizeLegibility;
+			--page-green: #434a34;
+			--panel: #242a24;
+			--panel-raised: #2d342d;
+			--border: #4a5447;
+			--muted: #bdc5b5;
+			--accent: #c5d18a;
+			--positive: #a9d8a2;
+			--negative: #f0a08d;
+		}
+
+		* { box-sizing: border-box; }
+
+		body {
+			min-height: 100vh;
+			margin: 0;
+			background: var(--page-green);
+			color: #f0ede4;
+		}
+
+		a { color: inherit; }
+
+		.site-header {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 1.5rem;
+			padding: 1rem max(1.25rem, calc((100vw - 1120px) / 2));
+			border-bottom: 1px solid rgba(240, 237, 228, .2);
+		}
+
+		.brand {
+			color: var(--accent);
+			font-weight: 800;
+			text-decoration: none;
+			letter-spacing: .04em;
+		}
+
+		.site-nav {
+			display: flex;
+			flex-wrap: wrap;
+			gap: .6rem 1.25rem;
+		}
+
+		.site-nav a {
+			color: #f0ede4;
+			font-size: .9rem;
+			font-weight: 650;
+			text-decoration-thickness: 1px;
+			text-underline-offset: .25em;
+		}
+
+		.site-nav a:hover { color: var(--accent); }
+
+		main {
+			width: min(1120px, calc(100% - 2rem));
+			margin: 0 auto;
+			padding: clamp(2rem, 5vw, 4rem) 0;
+		}
+
+		.intro { margin-bottom: 1.5rem; }
+
+		.eyebrow {
+			margin: 0 0 .45rem;
+			color: var(--accent);
+			font-size: .75rem;
+			font-weight: 800;
+			letter-spacing: .15em;
+			text-transform: uppercase;
+		}
+
+		h1, h2, h3, p { margin-top: 0; }
+
+		h1 {
+			margin-bottom: .55rem;
+			font-size: clamp(2.2rem, 6vw, 3.8rem);
+			line-height: 1.05;
+			letter-spacing: -.045em;
+		}
+
+		.intro p:last-child {
+			max-width: 700px;
+			margin-bottom: 0;
+			color: #e0e3d8;
+			font-size: 1.05rem;
+		}
+
+		.game-panel {
+			overflow: hidden;
+			border: 1px solid rgba(240, 237, 228, .15);
+			border-radius: 1rem;
+			background: var(--panel);
+			box-shadow: 0 1.2rem 3rem rgba(19, 23, 18, .28);
+		}
+
+		.scoreboard {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			border-bottom: 1px solid var(--border);
+		}
+
+		.metric {
+			padding: 1rem 1.25rem;
+		}
+
+		.metric + .metric { border-left: 1px solid var(--border); }
+
+		.metric-label {
+			display: block;
+			margin-bottom: .2rem;
+			color: var(--muted);
+			font-size: .78rem;
+			font-weight: 700;
+			letter-spacing: .06em;
+			text-transform: uppercase;
+		}
+
+		.metric-value {
+			color: var(--accent);
+			font-size: 1.5rem;
+			font-weight: 800;
+		}
+
+		.game-content { padding: clamp(1rem, 3vw, 2rem); }
+
+		.game-topline {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			gap: 1rem;
+			margin-bottom: 1.25rem;
+		}
+
+		.game-topline h2 {
+			margin: 0;
+			font-size: 1.35rem;
+		}
+
+		.reset-button {
+			border: 1px solid var(--border);
+			border-radius: .55rem;
+			padding: .55rem .8rem;
+			background: transparent;
+			color: var(--muted);
+			font: inherit;
+			font-size: .85rem;
+			font-weight: 700;
+			cursor: pointer;
+		}
+
+		.reset-button:hover {
+			border-color: var(--accent);
+			color: var(--accent);
+		}
+
+		.dispatch-layout {
+			display: grid;
+			grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr);
+			gap: 1rem;
+		}
+
+		.shipment-card,
+		.manifest-card,
+		.route-card,
+		.completion-card {
+			border: 1px solid var(--border);
+			border-radius: .8rem;
+			background: var(--panel-raised);
+		}
+
+		.shipment-card { padding: clamp(1.15rem, 3vw, 1.75rem); }
+
+		.shipment-label {
+			display: flex;
+			justify-content: space-between;
+			gap: 1rem;
+			margin-bottom: 1.2rem;
+			color: var(--muted);
+			font-size: .85rem;
+			font-weight: 700;
+		}
+
+		.priority {
+			color: var(--accent);
+			text-transform: uppercase;
+			letter-spacing: .06em;
+		}
+
+		.shipment-card h3 {
+			margin: 0 0 .3rem;
+			font-size: clamp(1.8rem, 4vw, 2.6rem);
+			letter-spacing: -.035em;
+		}
+
+		.order-id { color: var(--muted); font-size: .9rem; }
+
+		.package-details {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: .75rem;
+			margin: 1.5rem 0 0;
+		}
+
+		.package-details div {
+			padding: .8rem;
+			border: 1px solid var(--border);
+			border-radius: .55rem;
+			background: rgba(0, 0, 0, .12);
+		}
+
+		.package-details dt {
+			color: var(--muted);
+			font-size: .72rem;
+			font-weight: 700;
+			letter-spacing: .08em;
+			text-transform: uppercase;
+		}
+
+		.package-details dd { margin: .2rem 0 0; font-weight: 700; }
+
+		.pallet-answer {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 1rem;
+			margin-top: .8rem;
+			padding: .8rem;
+			border: 1px solid var(--border);
+			border-radius: .55rem;
+			background: rgba(0, 0, 0, .12);
+		}
+
+		.pallet-answer label { font-weight: 750; }
+
+		.pallet-answer input {
+			width: 5rem;
+			padding: .5rem;
+			border: 1px solid #68735a;
+			border-radius: .4rem;
+			background: #171c18;
+			color: #f0ede4;
+			font: inherit;
+			font-weight: 800;
+			text-align: center;
+		}
+
+		.pallet-hint {
+			margin: .55rem 0 0;
+			color: var(--muted);
+			font-size: .82rem;
+		}
+
+		.feedback {
+			min-height: 3.25rem;
+			margin: 1rem 0 0;
+			padding: .8rem .9rem;
+			border-left: 3px solid var(--accent);
+			border-radius: 0 .45rem .45rem 0;
+			background: rgba(197, 209, 138, .08);
+			color: #e7eadf;
+			font-size: .9rem;
+		}
+
+		.feedback.success { border-color: var(--positive); }
+		.feedback.error { border-color: var(--negative); }
+
+		.manifest-card { padding: 1.1rem; }
+
+		.manifest-heading {
+			display: flex;
+			justify-content: space-between;
+			align-items: baseline;
+			gap: .7rem;
+			margin-bottom: .7rem;
+		}
+
+		.manifest-heading h3 { margin: 0; font-size: 1rem; }
+		.manifest-heading span { color: var(--muted); font-size: .8rem; }
+
+		progress {
+			display: block;
+			width: 100%;
+			height: .55rem;
+			margin-bottom: .9rem;
+			overflow: hidden;
+			border: 0;
+			border-radius: 1rem;
+			background: #171c18;
+			accent-color: var(--accent);
+		}
+
+		progress::-webkit-progress-bar { background: #171c18; border-radius: 1rem; }
+		progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+		progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
+
+		.manifest-list {
+			display: grid;
+			gap: .45rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+
+		.manifest-list li {
+			display: flex;
+			justify-content: space-between;
+			gap: .7rem;
+			padding: .45rem .55rem;
+			border-radius: .35rem;
+			color: var(--muted);
+			font-size: .79rem;
+		}
+
+		.manifest-list li.current {
+			background: rgba(197, 209, 138, .12);
+			color: #f0ede4;
+		}
+
+		.manifest-list li.delivered { color: var(--positive); }
+
+		.manifest-status {
+			flex: 0 0 auto;
+			font-weight: 700;
+		}
+
+		.routes { margin-top: 1.25rem; }
+
+		.routes-heading {
+			display: flex;
+			justify-content: space-between;
+			align-items: baseline;
+			gap: .8rem;
+			margin-bottom: .7rem;
+		}
+
+		.routes-heading h3 { margin: 0; font-size: 1.05rem; }
+		.routes-heading p { margin: 0; color: var(--muted); font-size: .8rem; }
+
+		.route-grid {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: .75rem;
+		}
+
+		.route-button {
+			min-height: 112px;
+			padding: .9rem;
+			border: 1px solid var(--border);
+			border-radius: .7rem;
+			background: var(--panel-raised);
+			color: #f0ede4;
+			text-align: left;
+			font: inherit;
+			cursor: pointer;
+			transition: border-color .15s ease, background .15s ease, transform .15s ease;
+		}
+
+		.route-button:hover,
+		.route-button:focus-visible {
+			transform: translateY(-2px);
+			border-color: var(--accent);
+			background: #343d32;
+			outline: none;
+		}
+
+		.route-button[aria-pressed="true"] {
+			border-color: var(--accent);
+			background: #3a4435;
+			box-shadow: inset 0 0 0 1px var(--accent);
+		}
+
+		.route-key {
+			display: inline-grid;
+			width: 1.5rem;
+			height: 1.5rem;
+			place-items: center;
+			margin-bottom: .45rem;
+			border: 1px solid #68735a;
+			border-radius: .35rem;
+			color: var(--accent);
+			font-size: .8rem;
+			font-weight: 800;
+		}
+
+		.route-name { display: block; font-size: .93rem; font-weight: 800; }
+		.route-cities { display: block; margin-top: .2rem; color: var(--muted); font-size: .72rem; line-height: 1.4; }
+
+		.dispatch-button {
+			display: block;
+			width: 100%;
+			margin-top: .8rem;
+			padding: .85rem 1rem;
+			border: 0;
+			border-radius: .55rem;
+			background: var(--accent);
+			color: #1d241b;
+			font: inherit;
+			font-weight: 850;
+			cursor: pointer;
+		}
+
+		.dispatch-button:hover:not(:disabled) { background: #d7e3a8; }
+		.dispatch-button:disabled { cursor: not-allowed; opacity: .48; }
+
+		.how-to-play {
+			margin: 1rem 0 0;
+			color: var(--muted);
+			font-size: .85rem;
+		}
+
+		.completion-card {
+			padding: clamp(1.5rem, 5vw, 3rem);
+			text-align: center;
+		}
+
+		.completion-card h2 {
+			margin-bottom: .5rem;
+			color: var(--accent);
+			font-size: clamp(1.8rem, 4vw, 2.5rem);
+		}
+
+		.completion-card p { color: var(--muted); }
+
+		.replay-button {
+			border: 0;
+			border-radius: .55rem;
+			padding: .8rem 1.1rem;
+			background: var(--accent);
+			color: #1d241b;
+			font: inherit;
+			font-weight: 800;
+			cursor: pointer;
+		}
+
+		.replay-button:hover { background: #d7e3a8; }
+		[hidden] { display: none !important; }
+
+		@media (max-width: 720px) {
+			.site-header { align-items: flex-start; flex-direction: column; }
+			.dispatch-layout { grid-template-columns: 1fr; }
+		}
+
+		@media (max-width: 480px) {
+			main { width: min(100% - 1rem, 1120px); }
+			.site-header { padding-inline: 1rem; }
+			.scoreboard .metric { padding: .8rem .6rem; }
+			.metric-label { font-size: .65rem; }
+			.metric-value { font-size: 1.2rem; }
+			.package-details { grid-template-columns: 1fr; }
+			.route-grid { grid-template-columns: 1fr; }
+			.route-button { min-height: 0; }
+			.routes-heading { align-items: flex-start; flex-direction: column; }
+			.shipment-label { flex-wrap: wrap; }
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			*, *::before, *::after { transition-duration: .01ms !important; }
+		}
+	</style>
+</head>
+<body>
+	<header class="site-header">
+		<a class="brand" href="index.html">EVAN STUCKI / LOGISTICS LAB</a>
+		<nav class="site-nav" aria-label="Site navigation">
+			<a href="fromscratch.html">From-scratch page</a>
+			<a href="index.html">Professional resume</a>
+		</nav>
+	</header>
+
+	<main>
+		<section class="intro">
+			<p class="eyebrow">Logistics simulation</p>
+			<h1>Dispatch Desk</h1>
+			<p>Keep the local delivery network moving. Calculate the pallets each order needs, choose the route that serves its destination, and clear the manifest.</p>
+		</section>
+
+		<section class="game-panel" aria-label="Dispatch Desk logistics game">
+			<div class="scoreboard" aria-live="polite">
+				<div class="metric">
+					<span class="metric-label">Orders delivered</span>
+					<span class="metric-value" id="delivered-count">0 / 9</span>
+				</div>
+				<div class="metric">
+					<span class="metric-label">Dispatch score</span>
+					<span class="metric-value" id="score">0</span>
+				</div>
+				<div class="metric">
+					<span class="metric-label">Wrong attempts</span>
+					<span class="metric-value" id="mistakes">0</span>
+				</div>
+			</div>
+
+			<div class="game-content" id="game-content">
+				<div class="game-topline">
+					<h2>Today's delivery manifest</h2>
+					<button class="reset-button" id="reset-button" type="button">Reset run</button>
+				</div>
+
+				<div class="dispatch-layout">
+					<section class="shipment-card" aria-labelledby="shipment-title">
+						<div class="shipment-label">
+							<span id="shipment-count">Shipment 1 of 9</span>
+							<span class="priority" id="shipment-priority">Priority</span>
+						</div>
+						<h3 id="shipment-title">Loading shipment…</h3>
+						<p class="order-id" id="order-id"></p>
+						<dl class="package-details">
+							<div><dt>Package</dt><dd id="package-type"></dd></div>
+							<div><dt>Cases ordered</dt><dd id="case-count"></dd></div>
+							<div><dt>Cases per pallet</dt><dd id="cases-per-pallet"></dd></div>
+						</dl>
+						<div class="pallet-answer">
+							<label for="pallet-count">Pallets to stage</label>
+							<input id="pallet-count" type="number" min="1" step="1" value="1" inputmode="numeric" aria-describedby="pallet-hint">
+						</div>
+						<p class="pallet-hint" id="pallet-hint">Divide cases ordered by cases per pallet, then round up for any partial pallet.</p>
+						<p class="feedback" id="feedback" role="status" aria-live="polite">Calculate the pallet count and choose a truck route.</p>
+					</section>
+
+					<aside class="manifest-card" aria-label="Delivery manifest progress">
+						<div class="manifest-heading">
+							<h3>Manifest</h3>
+							<span id="progress-label">0 of 9 delivered</span>
+						</div>
+						<progress id="manifest-progress" value="0" max="9" aria-label="Manifest completion"></progress>
+						<ol class="manifest-list" id="manifest-list"></ol>
+					</aside>
+				</div>
+
+				<section class="routes" aria-labelledby="routes-title">
+					<div class="routes-heading">
+						<h3 id="routes-title">Assign a truck route</h3>
+						<p>Choose a route with its button or press 1, 2, or 3.</p>
+					</div>
+					<div class="route-grid">
+						<button class="route-button" type="button" data-route="north" aria-keyshortcuts="1">
+							<span class="route-key">1</span>
+							<span class="route-name">North Loop</span>
+							<span class="route-cities">Ogden · Layton · Bountiful</span>
+						</button>
+						<button class="route-button" type="button" data-route="valley" aria-keyshortcuts="2">
+							<span class="route-key">2</span>
+							<span class="route-name">South Valley</span>
+							<span class="route-cities">Provo · Orem · Spanish Fork</span>
+						</button>
+						<button class="route-button" type="button" data-route="metro" aria-keyshortcuts="3">
+							<span class="route-key">3</span>
+							<span class="route-name">Metro Loop</span>
+							<span class="route-cities">Salt Lake City · West Valley · Murray</span>
+						</button>
+					</div>
+					<button class="dispatch-button" id="dispatch-button" type="button" disabled>Check pallets and dispatch</button>
+					<p class="how-to-play">A wrong pallet count or route leaves the order on the dock. Correct it to continue and complete the manifest.</p>
+				</section>
+			</div>
+
+			<section class="completion-card" id="completion-card" hidden aria-live="polite">
+				<p class="eyebrow">Manifest complete</p>
+				<h2>Every order is on its way.</h2>
+				<p id="completion-summary"></p>
+				<button class="replay-button" id="replay-button" type="button">Dispatch another manifest</button>
+			</section>
+		</section>
+	</main>
+
+	<script>
+		(() => {
+			const routes = {
+				north: { name: 'North Loop' },
+				valley: { name: 'South Valley' },
+				metro: { name: 'Metro Loop' }
+			};
+			const orderTemplates = [
+				{ key: 'ogden', destination: 'Ogden', package: 'Auto parts', casesPerPallet: 12, minCases: 19, maxCases: 48, priority: 'Next-day', route: 'north' },
+				{ key: 'layton', destination: 'Layton', package: 'Retail stock', casesPerPallet: 16, minCases: 24, maxCases: 57, priority: 'Standard', route: 'north' },
+				{ key: 'bountiful', destination: 'Bountiful', package: 'Medical supplies', casesPerPallet: 10, minCases: 18, maxCases: 38, priority: 'Priority', route: 'north' },
+				{ key: 'farmington', destination: 'Farmington', package: 'Maintenance tools', casesPerPallet: 14, minCases: 15, maxCases: 47, priority: 'Standard', route: 'north' },
+				{ key: 'provo', destination: 'Provo', package: 'Campus supplies', casesPerPallet: 15, minCases: 22, maxCases: 62, priority: 'Standard', route: 'valley' },
+				{ key: 'orem', destination: 'Orem', package: 'Grocery refill', casesPerPallet: 20, minCases: 24, maxCases: 72, priority: 'Next-day', route: 'valley' },
+				{ key: 'spanish-fork', destination: 'Spanish Fork', package: 'Palletized produce', casesPerPallet: 12, minCases: 19, maxCases: 50, priority: 'Same-day', route: 'valley' },
+				{ key: 'lehi', destination: 'Lehi', package: 'Sporting goods', casesPerPallet: 18, minCases: 20, maxCases: 60, priority: 'Standard', route: 'valley' },
+				{ key: 'salt-lake-city', destination: 'Salt Lake City', package: 'Restaurant packaging', casesPerPallet: 16, minCases: 25, maxCases: 68, priority: 'Same-day', route: 'metro' },
+				{ key: 'west-valley', destination: 'West Valley', package: 'Cold-chain cartons', casesPerPallet: 10, minCases: 12, maxCases: 36, priority: 'Priority', route: 'metro' },
+				{ key: 'murray', destination: 'Murray', package: 'Office supplies', casesPerPallet: 14, minCases: 19, maxCases: 54, priority: 'Standard', route: 'metro' },
+				{ key: 'sandy', destination: 'Sandy', package: 'Household goods', casesPerPallet: 20, minCases: 21, maxCases: 70, priority: 'Next-day', route: 'metro' }
+			];
+			const manifestSize = 9;
+			const elements = {
+				delivered: document.querySelector('#delivered-count'),
+				score: document.querySelector('#score'),
+				mistakes: document.querySelector('#mistakes'),
+				shipmentCount: document.querySelector('#shipment-count'),
+				priority: document.querySelector('#shipment-priority'),
+				destination: document.querySelector('#shipment-title'),
+				orderId: document.querySelector('#order-id'),
+				packageType: document.querySelector('#package-type'),
+				caseCount: document.querySelector('#case-count'),
+				casesPerPallet: document.querySelector('#cases-per-pallet'),
+				palletCount: document.querySelector('#pallet-count'),
+				feedback: document.querySelector('#feedback'),
+				dispatchButton: document.querySelector('#dispatch-button'),
+				progress: document.querySelector('#manifest-progress'),
+				progressLabel: document.querySelector('#progress-label'),
+				manifestList: document.querySelector('#manifest-list'),
+				gameContent: document.querySelector('#game-content'),
+				completion: document.querySelector('#completion-card'),
+				completionSummary: document.querySelector('#completion-summary')
+			};
+			let currentIndex = 0;
+			let score = 0;
+			let mistakes = 0;
+			let streak = 0;
+			let manifest = [];
+			let selectedRoute = '';
+			let previousManifestSignature = '';
+			let roundNumber = 0;
+
+			function shuffle(items) {
+				const shuffled = [...items];
+				for (let index = shuffled.length - 1; index > 0; index--) {
+					const otherIndex = Math.floor(Math.random() * (index + 1));
+					[shuffled[index], shuffled[otherIndex]] = [shuffled[otherIndex], shuffled[index]];
+				}
+				return shuffled;
+			}
+
+			function createManifest() {
+				const orders = Object.keys(routes).flatMap(routeId =>
+					shuffle(orderTemplates.filter(order => order.route === routeId)).slice(0, 3)
+				);
+				const nextManifest = shuffle(orders).map(order => ({
+					...order,
+					casesOrdered: Math.floor(Math.random() * (order.maxCases - order.minCases + 1)) + order.minCases
+				}));
+				const signature = ordersList => ordersList.map(order => `${order.key}:${order.casesOrdered}`).join('|');
+				if (signature(nextManifest) === previousManifestSignature) nextManifest.reverse();
+				previousManifestSignature = signature(nextManifest);
+				roundNumber++;
+				return nextManifest.map((order, index) => ({
+					...order,
+					id: `PO-${String(20000 + roundNumber * manifestSize + index).padStart(5, '0')}`,
+					palletsNeeded: Math.ceil(order.casesOrdered / order.casesPerPallet)
+				}));
+			}
+
+			function buildManifestList() {
+				elements.manifestList.replaceChildren();
+				manifest.forEach(shipment => {
+					const item = document.createElement('li');
+					item.dataset.order = shipment.id;
+					const order = document.createElement('span');
+					order.textContent = `${shipment.id} · ${shipment.destination} · ${shipment.casesOrdered} cases`;
+					const status = document.createElement('span');
+					status.className = 'manifest-status';
+					status.textContent = 'Waiting';
+					item.append(order, status);
+					elements.manifestList.append(item);
+				});
+			}
+
+			function updateScoreboard() {
+				elements.delivered.textContent = `${currentIndex} / ${manifest.length}`;
+				elements.score.textContent = score;
+				elements.mistakes.textContent = mistakes;
+				elements.progress.max = manifest.length;
+				elements.progress.value = currentIndex;
+				elements.progressLabel.textContent = `${currentIndex} of ${manifest.length} delivered`;
+			}
+
+			function showShipment() {
+				const shipment = manifest[currentIndex];
+				elements.shipmentCount.textContent = `Shipment ${currentIndex + 1} of ${manifest.length}`;
+				elements.priority.textContent = shipment.priority;
+				elements.destination.textContent = shipment.destination;
+				elements.orderId.textContent = shipment.id;
+				elements.packageType.textContent = shipment.package;
+				elements.caseCount.textContent = shipment.casesOrdered;
+				elements.casesPerPallet.textContent = shipment.casesPerPallet;
+				elements.palletCount.value = '';
+				selectedRoute = '';
+				elements.dispatchButton.disabled = true;
+				document.querySelectorAll('[data-route]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+				elements.feedback.className = 'feedback';
+				elements.feedback.textContent = 'Calculate the pallet count and choose a truck route.';
+				document.querySelectorAll('.manifest-list li').forEach(item => item.classList.remove('current'));
+				const currentOrder = elements.manifestList.querySelector(`[data-order="${shipment.id}"]`);
+				currentOrder.classList.add('current');
+				updateScoreboard();
+			}
+
+			function finishRun() {
+				elements.gameContent.hidden = true;
+				elements.completion.hidden = false;
+				const attempts = manifest.length + mistakes;
+				const accuracy = Math.round((manifest.length / attempts) * 100);
+				const totalPallets = manifest.reduce((total, shipment) => total + shipment.palletsNeeded, 0);
+				elements.completionSummary.textContent = `You dispatched all ${manifest.length} orders, staging ${totalPallets} pallets, with ${score} points and ${accuracy}% accuracy.`;
+				updateScoreboard();
+			}
+
+			function selectRoute(routeId) {
+				selectedRoute = routeId;
+				document.querySelectorAll('[data-route]').forEach(button => {
+					button.setAttribute('aria-pressed', String(button.dataset.route === routeId));
+				});
+				elements.dispatchButton.disabled = false;
+				elements.feedback.className = 'feedback';
+				elements.feedback.textContent = `${routes[routeId].name} selected. Enter the pallet count, then dispatch.`;
+			}
+
+			function dispatchOrder() {
+				if (currentIndex >= manifest.length) return;
+				const shipment = manifest[currentIndex];
+				const palletCount = elements.palletCount.valueAsNumber;
+				if (!Number.isInteger(palletCount) || palletCount < 1) {
+					elements.feedback.className = 'feedback error';
+					elements.feedback.textContent = 'Enter a whole number of pallets before dispatching.';
+					elements.palletCount.focus();
+					return;
+				}
+				if (!selectedRoute) {
+					elements.feedback.className = 'feedback error';
+					elements.feedback.textContent = 'Choose the truck route for this destination.';
+					return;
+				}
+				if (palletCount !== shipment.palletsNeeded) {
+					mistakes++;
+					streak = 0;
+					elements.feedback.className = 'feedback error';
+					elements.feedback.textContent = `${shipment.casesOrdered} cases at ${shipment.casesPerPallet} per pallet need ${shipment.palletsNeeded} pallets. Adjust the count and try again.`;
+					updateScoreboard();
+					elements.palletCount.focus();
+					return;
+				}
+				if (shipment.route !== selectedRoute) {
+					mistakes++;
+					streak = 0;
+					elements.feedback.className = 'feedback error';
+					elements.feedback.textContent = `That route does not serve ${shipment.destination}. The order is still waiting—choose the correct route and try again.`;
+					updateScoreboard();
+					return;
+				}
+
+				streak++;
+				const points = 100 + (streak - 1) * 25;
+				score += points;
+				const routeName = routes[selectedRoute].name;
+				const listItem = elements.manifestList.querySelector(`[data-order="${shipment.id}"]`);
+				listItem.classList.remove('current');
+				listItem.classList.add('delivered');
+				listItem.querySelector('.manifest-status').textContent = `${palletCount} pallets`;
+				currentIndex++;
+
+				if (currentIndex === manifest.length) {
+					finishRun();
+					return;
+				}
+
+				showShipment();
+				elements.feedback.className = 'feedback success';
+				elements.feedback.textContent = `${routeName} assigned and ${palletCount} pallets staged correctly. +${points} points.`;
+			}
+
+			function startRun() {
+				manifest = createManifest();
+				currentIndex = 0;
+				score = 0;
+				mistakes = 0;
+				streak = 0;
+				elements.gameContent.hidden = false;
+				elements.completion.hidden = true;
+				buildManifestList();
+				showShipment();
+			}
+
+			document.querySelectorAll('[data-route]').forEach(button => {
+				button.setAttribute('aria-pressed', 'false');
+				button.addEventListener('click', () => selectRoute(button.dataset.route));
+			});
+			document.addEventListener('keydown', event => {
+				if (event.altKey || event.ctrlKey || event.metaKey || event.target.matches('input, textarea, select')) return;
+				const routeIds = { '1': 'north', '2': 'valley', '3': 'metro' };
+				if (routeIds[event.key]) {
+					event.preventDefault();
+					selectRoute(routeIds[event.key]);
+				}
+			});
+			elements.dispatchButton.addEventListener('click', dispatchOrder);
+			document.querySelector('#reset-button').addEventListener('click', startRun);
+			document.querySelector('#replay-button').addEventListener('click', startRun);
+			startRun();
+		})();
+	</script>
+</body>
+</html>
